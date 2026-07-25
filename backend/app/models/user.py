@@ -1,5 +1,7 @@
-from sqlalchemy import Column, Integer, String, DateTime
 from datetime import datetime
+
+from sqlalchemy import Column, DateTime, Integer, String
+from sqlalchemy.orm import relationship
 
 from app.database import Base
 
@@ -16,3 +18,9 @@ class User(Base):
     password = Column(String(255), nullable=False)
 
     created_at = Column(DateTime, default=datetime.utcnow)
+
+    watchlists = relationship(
+        "Watchlist",
+        back_populates="owner",
+        cascade="all, delete-orphan",
+    )
