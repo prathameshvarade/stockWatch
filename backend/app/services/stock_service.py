@@ -1,63 +1,19 @@
-import json
 from typing import Any
-from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
 
 from fastapi import HTTPException, status
 
-from app.config import settings
 from app.schemas.stock import StockSearchResult
-
-ALPHA_VANTAGE_URL = "https://www.alphavantage.co/query"
-REQUEST_TIMEOUT_SECONDS = 10
+from app.services.market_data_service import fetch_alpha_vantage_data
 
 
 def search_stocks(query: str) -> list[StockSearchResult]:
-    if not settings.ALPHA_VANTAGE_API_KEY:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Stock search is not configured",
-        )
-
-    parameters = urlencode(
-        {
-            "function": "SYMBOL_SEARCH",
-            "keywords": query,
-            "apikey": settings.ALPHA_VANTAGE_API_KEY,
-        }
-    )
-    request = Request(
-        f"{ALPHA_VANTAGE_URL}?{parameters}",
-        headers={"User-Agent": "StockWatch/1.0"},
-    )
-
-    try:
-        with urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
-            payload: dict[str, Any] = json.load(response)
-    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError):
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Unable to retrieve stock search results",
-        )
-
-    if "Note" in payload:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Stock search rate limit reached. Please try again later",
-        )
-
-    if "Information" in payload or "Error Message" in payload:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Stock search provider returned an error",
-        )
+    payload = fetch_alpha_vantage_data("SYMBOL_SEARCH", keywords=query)
 
     matches = payload.get("bestMatches", [])
     if not isinstance(matches, list):
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Stock search provider returned an invalid response",
+            detail="Market data provider returned an invalid response",
         )
 
     return [_to_stock_search_result(match) for match in matches if isinstance(match, dict)]

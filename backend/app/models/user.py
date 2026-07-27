@@ -24,3 +24,9 @@ class User(Base):
         back_populates="owner",
         cascade="all, delete-orphan",
     )
+
+    portfolio_transactions = relationship(
+        "PortfolioTransaction",
+        back_populates="owner",
+        cascade="all, delete-orphan",
+    )

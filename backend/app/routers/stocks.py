@@ -1,10 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Path, Query
 
 from app.dependencies.auth import get_current_user
 from app.models.user import User
-from app.schemas.stock import StockSearchResult
+from app.schemas.stock import HistoricalStockPrices, StockSearchResult
+from app.services.historical_price_service import get_daily_price_history
 from app.services.stock_service import search_stocks
 
 router = APIRouter(prefix="/stocks", tags=["Stocks"])
@@ -24,3 +25,14 @@ def search_stock_symbols(
     _: User = Depends(get_current_user),
 ) -> list[StockSearchResult]:
     return search_stocks(query.strip())
+
+
+@router.get("/{symbol}/history", response_model=HistoricalStockPrices)
+def get_stock_price_history(
+    symbol: Annotated[
+        str,
+        Path(min_length=1, max_length=20, pattern=r".*\S.*"),
+    ],
+    _: User = Depends(get_current_user),
+) -> HistoricalStockPrices:
+    return get_daily_price_history(symbol.strip().upper())

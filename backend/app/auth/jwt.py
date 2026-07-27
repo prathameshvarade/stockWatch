@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
-from jose import JWTError, jwt
+from jose import ExpiredSignatureError, JWTError, jwt
 
 from app.config import settings
 
@@ -43,6 +43,9 @@ def verify_access_token(token: str):
         )
 
         return payload
+
+    except ExpiredSignatureError:
+        raise
 
     except JWTError:
 

@@ -1,5 +1,6 @@
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jose import ExpiredSignatureError
 from sqlalchemy.orm import Session
 
 from app.auth.jwt import verify_access_token
@@ -20,12 +21,20 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    payload = verify_access_token(credentials.credentials)
+    try:
+        payload = verify_access_token(credentials.credentials)
+    except ExpiredSignatureError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Access token has expired. Log in again to generate a new token, then authorize Swagger with it.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
     if payload is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token"
+            detail="Invalid token",
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
     email = payload.get("sub")
