@@ -6,7 +6,7 @@ import ProtectedRoute from "./routes/ProtectedRoute";
 
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
-import DashboardPage from "./pages/DashboardPage";
+import HomePage from "./pages/HomePage";
 import PortfolioPage from "./pages/PortfolioPage";
 import WatchlistsPage from "./pages/WatchlistsPage";
 import ProfilePage from "./pages/ProfilePage";
@@ -31,7 +31,7 @@ function App() {
             </ProtectedRoute>
           }
         >
-          <Route path="/" element={<DashboardPage />} />
+          <Route path="/" element={<HomePage />} />
           <Route path="/portfolio" element={<PortfolioPage />} />
           <Route path="/watchlists" element={<WatchlistsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
