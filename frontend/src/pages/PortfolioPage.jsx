@@ -3,163 +3,394 @@ import { useEffect, useState } from "react";
 import {
   getPortfolioHoldings,
   getPortfolioTransactions,
-  createTransaction,
 } from "../services/portfolioService";
+import { getStockHistory } from "../services/stockService";
 
 function PortfolioPage() {
   const [holdings, setHoldings] = useState([]);
   const [transactions, setTransactions] = useState([]);
 
-  const [loading, setLoading] = useState(true);
+  const [currentPrices, setCurrentPrices] = useState({});
 
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [formData, setFormData] = useState({
-    symbol: "",
-    transaction_type: "buy",
-    quantity: 1,
-    price: 1,
-  });
-
-  async function loadPortfolio() {
-    try {
-      const holdingsData = await getPortfolioHoldings();
-      const transactionsData = await getPortfolioTransactions();
-
-      setHoldings(holdingsData);
-      setTransactions(transactionsData);
-    } catch (err) {
-      setError(err.detail || "Failed to load portfolio.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
   useEffect(() => {
+    async function loadPortfolio() {
+      setLoading(true);
+      setError("");
+
+      try {
+        const [holdingsData, transactionsData] = await Promise.all([
+          getPortfolioHoldings(),
+          getPortfolioTransactions(),
+        ]);
+
+        setHoldings(holdingsData);
+        setTransactions(transactionsData);
+
+        const prices = {};
+
+        await Promise.all(
+          holdingsData.map(async (holding) => {
+            try {
+              const history = await getStockHistory(holding.symbol);
+
+              if (history?.prices?.length) {
+                const latest =
+                  history.prices[history.prices.length - 1];
+
+                prices[holding.symbol] = Number(latest.close);
+              }
+            } catch (err) {
+              console.error(
+                `Failed to load price for ${holding.symbol}`,
+                err
+              );
+            }
+          })
+        );
+
+        setCurrentPrices(prices);
+      } catch (err) {
+        setError(
+          err.detail ||
+            err.message ||
+            "Failed to load portfolio."
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
+
     loadPortfolio();
   }, []);
 
-  function handleChange(event) {
-    setFormData({
-      ...formData,
-      [event.target.name]: event.target.value,
-    });
-  }
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-
-    try {
-      await createTransaction({
-        ...formData,
-        quantity: Number(formData.quantity),
-        price: Number(formData.price),
-      });
-
-      setFormData({
-        symbol: "",
-        transaction_type: "buy",
-        quantity: 1,
-        price: 1,
-      });
-
-      await loadPortfolio();
-    } catch (err) {
-      alert(err.detail || "Failed to create transaction.");
-    }
-  }
-
   if (loading) {
-    return <h1 className="p-6 text-white">Loading Portfolio...</h1>;
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#080b14] text-white">
+        Loading portfolio...
+      </div>
+    );
   }
 
   if (error) {
-    return <h1 className="p-6 text-red-500">{error}</h1>;
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#080b14] p-8 text-red-400">
+        {error}
+      </div>
+    );
   }
+
+  const portfolioData = holdings.map((holding) => {
+    const quantity = Number(holding.quantity);
+    const averagePurchasePrice = Number(
+      holding.average_purchase_price
+    );
+    const totalCostBasis = Number(holding.total_cost_basis);
+
+    const currentPrice = currentPrices[holding.symbol] || 0;
+
+    const currentValue = quantity * currentPrice;
+
+    const profitLoss = currentValue - totalCostBasis;
+
+    const profitLossPercent =
+      totalCostBasis > 0
+        ? (profitLoss / totalCostBasis) * 100
+        : 0;
+
+    return {
+      ...holding,
+      quantity,
+      averagePurchasePrice,
+      totalCostBasis,
+      currentPrice,
+      currentValue,
+      profitLoss,
+      profitLossPercent,
+    };
+  });
+
+  const investedAmount = portfolioData.reduce(
+    (total, holding) => total + holding.totalCostBasis,
+    0
+  );
+
+  const portfolioValue = portfolioData.reduce(
+    (total, holding) => total + holding.currentValue,
+    0
+  );
+
+  const totalProfitLoss = portfolioValue - investedAmount;
+
+  const totalProfitLossPercent =
+    investedAmount > 0
+      ? (totalProfitLoss / investedAmount) * 100
+      : 0;
 
   return (
     <div className="min-h-screen bg-[#080b14] p-8 text-white">
-      <h1 className="mb-8 text-3xl font-bold">
-        Portfolio
-      </h1>
+      {/* Header */}
+      <div className="mb-8">
+        <h1 className="text-4xl font-bold">
+          Portfolio
+        </h1>
 
-      <form
-        onSubmit={handleSubmit}
-        className="mb-10 space-y-4 rounded-lg border border-slate-700 bg-slate-900 p-6"
-      >
-        <h2 className="text-xl font-semibold">
-          Add Transaction
-        </h2>
-
-        <input
-          name="symbol"
-          placeholder="Stock Symbol (AAPL)"
-          value={formData.symbol}
-          onChange={handleChange}
-          className="w-full rounded bg-slate-800 p-3"
-          required
-        />
-
-        <select
-          name="transaction_type"
-          value={formData.transaction_type}
-          onChange={handleChange}
-          className="w-full rounded bg-slate-800 p-3"
-        >
-          <option value="buy">Buy</option>
-          <option value="sell">Sell</option>
-        </select>
-
-        <input
-          name="quantity"
-          type="number"
-          min="1"
-          value={formData.quantity}
-          onChange={handleChange}
-          className="w-full rounded bg-slate-800 p-3"
-          required
-        />
-
-        <input
-          name="price"
-          type="number"
-          step="0.01"
-          min="0"
-          value={formData.price}
-          onChange={handleChange}
-          className="w-full rounded bg-slate-800 p-3"
-          required
-        />
-
-        <button
-          type="submit"
-          className="rounded bg-emerald-500 px-6 py-3 font-semibold text-black transition hover:bg-emerald-400"
-        >
-          Add Transaction
-        </button>
-      </form>
-
-      <div className="mb-10">
-        <h2 className="mb-3 text-2xl font-semibold">
-          Holdings
-        </h2>
-
-        <pre className="overflow-x-auto rounded-lg bg-slate-900 p-5">
-          {JSON.stringify(holdings, null, 2)}
-        </pre>
+        <p className="mt-2 text-slate-400">
+          Track your investments, performance, and transactions.
+        </p>
       </div>
 
-      <div>
-        <h2 className="mb-3 text-2xl font-semibold">
-          Transactions
-        </h2>
+      {/* Summary Cards */}
+      <div className="mb-10 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <SummaryCard
+          title="Portfolio Value"
+          value={formatCurrency(portfolioValue)}
+        />
 
-        <pre className="overflow-x-auto rounded-lg bg-slate-900 p-5">
-          {JSON.stringify(transactions, null, 2)}
-        </pre>
+        <SummaryCard
+          title="Invested Amount"
+          value={formatCurrency(investedAmount)}
+        />
+
+        <SummaryCard
+          title="Profit / Loss"
+          value={formatCurrency(totalProfitLoss)}
+          valueClassName={
+            totalProfitLoss >= 0
+              ? "text-emerald-400"
+              : "text-red-400"
+          }
+        />
+
+        <SummaryCard
+          title="Return"
+          value={`${totalProfitLossPercent.toFixed(2)}%`}
+          valueClassName={
+            totalProfitLossPercent >= 0
+              ? "text-emerald-400"
+              : "text-red-400"
+          }
+        />
       </div>
+
+      {/* Holdings */}
+      <section className="mb-10">
+        <div className="mb-4">
+          <h2 className="text-2xl font-bold">
+            Holdings
+          </h2>
+
+          <p className="mt-1 text-sm text-slate-400">
+            Your current tracked positions.
+          </p>
+        </div>
+
+        {portfolioData.length === 0 ? (
+          <EmptyState message="You don't have any holdings yet." />
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-slate-700 bg-slate-900">
+            <table className="w-full min-w-[900px]">
+              <thead className="border-b border-slate-700">
+                <tr className="text-left text-sm text-slate-400">
+                  <th className="px-6 py-4">Symbol</th>
+                  <th className="px-6 py-4">Quantity</th>
+                  <th className="px-6 py-4">Avg. Buy Price</th>
+                  <th className="px-6 py-4">Current Price</th>
+                  <th className="px-6 py-4">Cost Basis</th>
+                  <th className="px-6 py-4">Current Value</th>
+                  <th className="px-6 py-4">P/L</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {portfolioData.map((holding) => (
+                  <tr
+                    key={holding.symbol}
+                    className="border-b border-slate-800 last:border-b-0"
+                  >
+                    <td className="px-6 py-5 font-bold">
+                      {holding.symbol}
+                    </td>
+
+                    <td className="px-6 py-5">
+                      {formatNumber(holding.quantity)}
+                    </td>
+
+                    <td className="px-6 py-5">
+                      {formatCurrency(
+                        holding.averagePurchasePrice
+                      )}
+                    </td>
+
+                    <td className="px-6 py-5">
+                      {holding.currentPrice > 0
+                        ? formatCurrency(holding.currentPrice)
+                        : "Unavailable"}
+                    </td>
+
+                    <td className="px-6 py-5">
+                      {formatCurrency(
+                        holding.totalCostBasis
+                      )}
+                    </td>
+
+                    <td className="px-6 py-5">
+                      {holding.currentPrice > 0
+                        ? formatCurrency(
+                            holding.currentValue
+                          )
+                        : "Unavailable"}
+                    </td>
+
+                    <td
+                      className={`px-6 py-5 font-semibold ${
+                        holding.profitLoss >= 0
+                          ? "text-emerald-400"
+                          : "text-red-400"
+                      }`}
+                    >
+                      {holding.currentPrice > 0
+                        ? `${formatCurrency(
+                            holding.profitLoss
+                          )} (${holding.profitLossPercent.toFixed(
+                            2
+                          )}%)`
+                        : "Unavailable"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Transactions */}
+      <section>
+        <div className="mb-4">
+          <h2 className="text-2xl font-bold">
+            Transactions
+          </h2>
+
+          <p className="mt-1 text-sm text-slate-400">
+            Your portfolio transaction history.
+          </p>
+        </div>
+
+        {transactions.length === 0 ? (
+          <EmptyState message="You don't have any transactions yet." />
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-slate-700 bg-slate-900">
+            <table className="w-full min-w-[700px]">
+              <thead className="border-b border-slate-700">
+                <tr className="text-left text-sm text-slate-400">
+                  <th className="px-6 py-4">Symbol</th>
+                  <th className="px-6 py-4">Type</th>
+                  <th className="px-6 py-4">Quantity</th>
+                  <th className="px-6 py-4">Price</th>
+                  <th className="px-6 py-4">Date</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {transactions.map((transaction) => (
+                  <tr
+                    key={transaction.id}
+                    className="border-b border-slate-800 last:border-b-0"
+                  >
+                    <td className="px-6 py-5 font-bold">
+                      {transaction.symbol}
+                    </td>
+
+                    <td className="px-6 py-5">
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                          transaction.transaction_type ===
+                          "buy"
+                            ? "bg-emerald-500/10 text-emerald-400"
+                            : "bg-red-500/10 text-red-400"
+                        }`}
+                      >
+                        {transaction.transaction_type.toUpperCase()}
+                      </span>
+                    </td>
+
+                    <td className="px-6 py-5">
+                      {formatNumber(
+                        Number(transaction.quantity)
+                      )}
+                    </td>
+
+                    <td className="px-6 py-5">
+                      {formatCurrency(
+                        Number(transaction.price)
+                      )}
+                    </td>
+
+                    <td className="px-6 py-5 text-slate-400">
+                      {formatDate(
+                        transaction.transaction_date
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
+}
+
+function SummaryCard({
+  title,
+  value,
+  valueClassName = "text-white",
+}) {
+  return (
+    <div className="rounded-xl border border-slate-700 bg-slate-900 p-6">
+      <p className="text-sm text-slate-400">
+        {title}
+      </p>
+
+      <p
+        className={`mt-3 text-3xl font-bold ${valueClassName}`}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function EmptyState({ message }) {
+  return (
+    <div className="rounded-xl border border-slate-700 bg-slate-900 p-10 text-center">
+      <p className="text-slate-400">
+        {message}
+      </p>
+    </div>
+  );
+}
+
+function formatCurrency(value) {
+  return `$${value.toFixed(2)}`;
+}
+
+function formatNumber(value) {
+  return value.toLocaleString(undefined, {
+    maximumFractionDigits: 4,
+  });
+}
+
+function formatDate(value) {
+  if (!value) {
+    return "Unknown";
+  }
+
+  return new Date(value).toLocaleDateString();
 }
 
 export default PortfolioPage;

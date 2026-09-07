@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 
 import PriceChart from "../components/stocks/PriceChart";
+import AddPortfolioModal from "../components/portfolio/AddPortfolioModal";
 import { getStockHistory } from "../services/stockService";
 
 function StockDetailsPage() {
@@ -10,6 +11,9 @@ function StockDetailsPage() {
   const [history, setHistory] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const [showPortfolioModal, setShowPortfolioModal] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
 
   useEffect(() => {
     async function loadStock() {
@@ -20,7 +24,11 @@ function StockDetailsPage() {
         const data = await getStockHistory(symbol);
         setHistory(data);
       } catch (err) {
-        setError(err.detail || "Failed to load stock history.");
+        setError(
+          err.detail ||
+            err.message ||
+            "Failed to load stock history."
+        );
       } finally {
         setLoading(false);
       }
@@ -28,6 +36,18 @@ function StockDetailsPage() {
 
     loadStock();
   }, [symbol]);
+
+  function handlePortfolioSuccess() {
+    setShowPortfolioModal(false);
+
+    setSuccessMessage(
+      `${symbol} was added to your portfolio successfully.`
+    );
+
+    setTimeout(() => {
+      setSuccessMessage("");
+    }, 3000);
+  }
 
   if (loading) {
     return (
@@ -39,21 +59,30 @@ function StockDetailsPage() {
 
   if (error) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#080b14] text-red-500">
+      <div className="flex min-h-screen items-center justify-center bg-[#080b14] p-8 text-red-400">
         {error}
       </div>
     );
   }
 
-  if (!history) {
-    return null;
+  if (!history || !history.prices?.length) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#080b14] text-slate-400">
+        No stock data available.
+      </div>
+    );
   }
 
   const latest = history.prices[history.prices.length - 1];
 
   return (
     <div className="min-h-screen bg-[#080b14] p-8 text-white">
-      {/* Header */}
+      {successMessage && (
+        <div className="mb-6 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-emerald-400">
+          ✓ {successMessage}
+        </div>
+      )}
+
       <div className="mb-8">
         <h1 className="text-4xl font-bold">
           {history.symbol}
@@ -68,41 +97,53 @@ function StockDetailsPage() {
         </p>
       </div>
 
-      {/* Chart */}
       <PriceChart prices={history.prices} />
 
-      {/* Overview */}
       <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+        <InfoCard
+          title="Open"
+          value={Number(latest.open).toFixed(2)}
+        />
 
-        <InfoCard title="Open" value={latest.open} />
+        <InfoCard
+          title="High"
+          value={Number(latest.high).toFixed(2)}
+        />
 
-        <InfoCard title="High" value={latest.high} />
+        <InfoCard
+          title="Low"
+          value={Number(latest.low).toFixed(2)}
+        />
 
-        <InfoCard title="Low" value={latest.low} />
+        <InfoCard
+          title="Close"
+          value={Number(latest.close).toFixed(2)}
+        />
 
-        <InfoCard title="Close" value={latest.close} />
-
-        <InfoCard title="Volume" value={latest.volume.toLocaleString()} />
-
+        <InfoCard
+          title="Volume"
+          value={Number(latest.volume).toLocaleString()}
+        />
       </div>
 
-      {/* Buttons */}
-
-      <div className="mt-10 flex gap-4">
-
+      <div className="mt-10">
         <button
-          className="rounded-lg bg-yellow-500 px-6 py-3 font-semibold text-black transition hover:bg-yellow-400"
-        >
-          ⭐ Add to Watchlist
-        </button>
-
-        <button
+          type="button"
+          onClick={() => setShowPortfolioModal(true)}
           className="rounded-lg bg-emerald-500 px-6 py-3 font-semibold text-black transition hover:bg-emerald-400"
         >
           💼 Add to Portfolio
         </button>
-
       </div>
+
+      {showPortfolioModal && (
+        <AddPortfolioModal
+          symbol={history.symbol}
+          price={latest.close}
+          onClose={() => setShowPortfolioModal(false)}
+          onSuccess={handlePortfolioSuccess}
+        />
+      )}
     </div>
   );
 }
