@@ -54,68 +54,89 @@ function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#080b14] p-8 text-white">
-      <div className="mb-8">
-        <h1 className="text-4xl font-bold">
-          Account
-        </h1>
-
-        <p className="mt-2 text-slate-400">
-          View your StockWatch account information.
-        </p>
+    <div className="relative min-h-screen overflow-hidden bg-[#080b14] p-8 text-white">
+      {/* Ambient background layers */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div
+          className="absolute inset-0 opacity-[0.05]"
+          style={{
+            backgroundImage:
+              "linear-gradient(#2E8FE0 1px, transparent 1px), linear-gradient(90deg, #2E8FE0 1px, transparent 1px)",
+            backgroundSize: "44px 44px",
+          }}
+        />
+        <div className="absolute -top-40 -left-32 w-[520px] h-[520px] rounded-full bg-[#2E8FE0]/30 blur-[130px]" />
+        <div className="absolute top-1/4 -right-40 w-[460px] h-[460px] rounded-full bg-[#2E8FE0]/22 blur-[140px]" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 w-[600px] h-[600px] rounded-full bg-[#1B4B6E]/20 blur-[160px]" />
+        <div className="absolute -bottom-48 left-1/4 w-[520px] h-[520px] rounded-full bg-[#1B4B6E]/30 blur-[150px]" />
+        <div className="absolute -bottom-32 right-1/4 w-[400px] h-[400px] rounded-full bg-[#22D68B]/10 blur-[140px]" />
       </div>
 
-      <div className="max-w-2xl rounded-2xl border border-slate-700 bg-slate-900 p-8">
-        <div className="mb-8 flex items-center gap-5">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500 text-2xl font-bold text-black">
-            {getInitials(user.username)}
-          </div>
+      <div className="relative max-w-2xl">
+        {/* Header */}
+        <div className="mb-10">
+          <h1 className="text-4xl font-semibold tracking-tight">
+            Account
+          </h1>
 
-          <div>
-            <h2 className="text-2xl font-bold">
-              {user.username}
-            </h2>
-
-            <p className="text-slate-400">
-              StockWatch User
-            </p>
-          </div>
+          <p className="mt-2 text-[15px] text-slate-400">
+            View your StockWatch account information.
+          </p>
         </div>
 
-        <div className="space-y-5">
-          <ProfileField
-            label="Username"
-            value={user.username}
-          />
+        {/* Profile card */}
+        <div className="overflow-hidden rounded-[28px] border border-white/10 bg-slate-900/60 backdrop-blur-2xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)]">
+          {/* Avatar block */}
+          <div className="flex items-center gap-5 px-8 pb-8 pt-10">
+            <div className="relative">
+              <div className="absolute inset-0 rounded-full bg-gradient-to-br from-emerald-400 to-sky-500 opacity-40 blur-md" />
+              <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-sky-500 text-3xl font-semibold text-black shadow-lg">
+                {getInitials(user.username)}
+              </div>
+            </div>
 
-          <ProfileField
-            label="Email"
-            value={user.email}
-          />
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight">
+                {user.username}
+              </h2>
 
-          <ProfileField
-            label="User ID"
-            value={user.id}
-          />
+              <p className="mt-0.5 text-[15px] text-slate-400">
+                StockWatch User
+              </p>
+            </div>
+          </div>
 
-          <ProfileField
-            label="Account Created"
-            value={formatDate(user.created_at)}
-          />
+          {/* Grouped info list */}
+          <div className="mx-4 mb-4 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
+            <ProfileRow label="Username" value={user.username} />
+            <ProfileRow label="Email" value={user.email} />
+            <ProfileRow label="User ID" value={user.id} mono />
+            <ProfileRow
+              label="Account Created"
+              value={formatDate(user.created_at)}
+              last
+            />
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-function ProfileField({ label, value }) {
+function ProfileRow({ label, value, mono = false, last = false }) {
   return (
-    <div className="border-b border-slate-800 pb-4 last:border-b-0 last:pb-0">
-      <p className="text-sm text-slate-500">
-        {label}
-      </p>
+    <div
+      className={`flex items-center justify-between px-5 py-4 ${
+        last ? "" : "border-b border-white/[0.06]"
+      }`}
+    >
+      <p className="text-[15px] text-slate-400">{label}</p>
 
-      <p className="mt-1 text-lg font-medium text-white">
+      <p
+        className={`text-[15px] font-medium text-white ${
+          mono ? "font-mono text-[13px] text-slate-300" : ""
+        }`}
+      >
         {value ?? "Not available"}
       </p>
     </div>

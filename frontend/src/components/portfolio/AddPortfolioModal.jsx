@@ -40,8 +40,8 @@ function AddPortfolioModal({ symbol, price, onClose, onSuccess }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+      <div className="w-full max-w-md rounded-2xl border border-slate-700/80 bg-slate-900/90 backdrop-blur-xl p-6 shadow-[0_20px_60px_-10px_rgba(0,0,0,0.7),0_0_40px_-8px_rgba(46,143,224,0.25)]">
         <div className="mb-6 flex items-center justify-between">
           <div>
             <h2 className="text-2xl font-bold text-white">
@@ -63,22 +63,14 @@ function AddPortfolioModal({ symbol, price, onClose, onSuccess }) {
           </button>
         </div>
 
-        <div className="mb-6 rounded-xl border border-slate-700 bg-slate-800 p-4">
+        <div className="mb-6 rounded-xl border border-slate-700 bg-slate-800/80 p-4">
           <div className="flex items-center justify-between">
-            <span className="text-slate-400">
-              Stock
-            </span>
-
-            <span className="font-semibold text-white">
-              {symbol}
-            </span>
+            <span className="text-slate-400">Stock</span>
+            <span className="font-semibold text-white">{symbol}</span>
           </div>
 
           <div className="mt-3 flex items-center justify-between">
-            <span className="text-slate-400">
-              Price
-            </span>
-
+            <span className="text-slate-400">Price</span>
             <span className="font-semibold text-emerald-400">
               ${Number(price).toFixed(2)}
             </span>
@@ -106,12 +98,18 @@ function AddPortfolioModal({ symbol, price, onClose, onSuccess }) {
           />
 
           {error && (
-            <p className="mt-3 text-sm text-red-400">
-              {error}
-            </p>
+            <p className="mt-3 text-sm text-red-400">{error}</p>
           )}
 
           <div className="mt-6 flex gap-3">
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex-1 rounded-lg bg-emerald-500 px-4 py-3 font-semibold text-black transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {loading ? "Adding..." : "Add to Portfolio"}
+            </button>
+
             <button
               type="button"
               onClick={onClose}
@@ -119,14 +117,6 @@ function AddPortfolioModal({ symbol, price, onClose, onSuccess }) {
               className="flex-1 rounded-lg border border-slate-700 px-4 py-3 font-semibold text-slate-300 transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Cancel
-            </button>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex-1 rounded-lg bg-emerald-500 px-4 py-3 font-semibold text-black transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {loading ? "Adding..." : "Add to Portfolio"}
             </button>
           </div>
         </form>
